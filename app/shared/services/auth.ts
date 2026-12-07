@@ -1,4 +1,4 @@
-import { sql, session, AuthError, SqlError } from "@elements/app";
+import { session, AuthError, SqlError, db } from "@elements/app";
 
 export const MIN_PASSWORD = 8;
 
@@ -29,11 +29,11 @@ export function signin(login: string, password: string) {
     throw new AuthError("enter your username and password");
   }
 
-  let user = sql<{ id: string; handle: string }>(`
+  let user = db.query<{ id: string; handle: string }>`
     select id, handle from users
      where (handle = ${name} or email = ${name})
        and passwordHash = crypt(${password}, passwordHash)
-  `).first();
+  `.first();
 
   if (!user) {
     throw new AuthError("wrong username or password");
@@ -59,22 +59,22 @@ export function signup(form: SignupForm) {
     throw new AuthError(`the password needs at least ${MIN_PASSWORD} characters`);
   }
 
-  if (!sql(`select 1 from users where handle = ${handle}`).empty()) {
+  if (!db.query`select 1 from users where handle = ${handle}`.empty()) {
     throw new AuthError(`${handle} is taken`);
   }
 
-  if (!sql(`select 1 from users where email = ${email}`).empty()) {
+  if (!db.query`select 1 from users where email = ${email}`.empty()) {
     throw new AuthError("that email already has an account");
   }
 
   let user;
 
   try {
-    user = sql<{ id: string }>(`
+    user = db.query<{ id: string }>`
       insert into users (handle, email, passwordHash)
            values (${handle}, ${email}, crypt(${form.password}, genSalt('bf', 12)))
         returning id
-    `).firstOrThrow();
+    `.firstOrThrow();
   } catch (err) {
     if (err instanceof SqlError) {
       throw new AuthError("that username or email was just taken");

@@ -1,4 +1,4 @@
-import { test, equal, sql, NotFoundError } from "@elements/app";
+import { test, equal, NotFoundError, db } from "@elements/app";
 import route from "./index";
 
 test("player page", () => {
@@ -17,7 +17,7 @@ test("player page", () => {
   test("a known player renders, whatever case the url uses", () => {
     // Handles and emails are unique and other test files insert players too.
     let handle = `yuki_${crypto.randomUUID().slice(0, 8)}`;
-    sql(`insert into users (handle, email, passwordHash) values (${handle}, ${handle + "@test.dev"}, 'x')`);
+    db.query`insert into users (handle, email, passwordHash) values (${handle}, ${handle + "@test.dev"}, 'x')`;
 
     let page = route({ params: { handle: "Y" + handle.slice(1) }, query: {} } as any, {} as any);
 

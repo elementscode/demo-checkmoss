@@ -1,4 +1,4 @@
-import { Request, Response, session, sql, NotFoundError } from "@elements/app";
+import { Request, Response, session, NotFoundError, db } from "@elements/app";
 import html, { Profile, HistoryRow } from "./template";
 import { lobby } from "#app/shared/services/lobby";
 import { trackPresence } from "#app/shared/services/presence";
@@ -6,15 +6,15 @@ import { trackPresence } from "#app/shared/services/presence";
 export default function route(req: Request, res: Response) {
   let handle = String(req.params.handle).toLowerCase();
 
-  let profile = sql<Profile>(`
+  let profile = db.query<Profile>`
     select id, handle, rating, createdAt from users where handle = ${handle}
-  `).first();
+  `.first();
 
   if (!profile) {
     throw new NotFoundError(`no player named ${handle}`);
   }
 
-  let games = sql<HistoryRow>(`
+  let games = db.query<HistoryRow>`
     select g.id, g.status, g.result, g.reason, g.initialMs, g.incrementMs,
            cardinality(g.moves) as plies, g.createdAt,
            (g.whiteId = ${profile.id}) as asWhite,
@@ -26,7 +26,7 @@ export default function route(req: Request, res: Response) {
      where g.whiteId = ${profile.id} or g.blackId = ${profile.id}
      order by g.createdAt desc
      limit 100
-  `).all();
+  `.all();
 
   // Keeps the viewer on the lobby's online list while they browse profiles.
   let presence = trackPresence(lobby.listen({ filter: () => false }), session.get("userId"));

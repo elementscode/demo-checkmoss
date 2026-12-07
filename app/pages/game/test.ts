@@ -1,4 +1,4 @@
-import { test, equal, sql, NotFoundError } from "@elements/app";
+import { test, equal, NotFoundError, db } from "@elements/app";
 import { gameState, isUuid } from "#app/shared/services/games";
 
 test("game page", () => {
@@ -17,17 +17,17 @@ test("game page", () => {
   });
 
   test("the state carries both players and the server clock", () => {
-    let ids = sql<{ id: string }>(`
+    let ids = db.query<{ id: string }>`
       insert into users (handle, email, passwordHash)
            values ('w', 'w@test.dev', 'x'), ('b', 'b@test.dev', 'x')
         returning id
-    `).all().map((r) => r.id);
+    `.all().map((r) => r.id);
 
-    let game = sql<{ id: string }>(`
+    let game = db.query<{ id: string }>`
       insert into games (whiteId, blackId, initialMs, incrementMs, whiteMs, blackMs, whiteRating, blackRating)
            values (${ids[0]}, ${ids[1]}, 180000, 2000, 180000, 180000, 1500, 1500)
         returning id
-    `).firstOrThrow();
+    `.firstOrThrow();
 
     let g = gameState(game.id);
 

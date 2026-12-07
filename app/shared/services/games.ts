@@ -1,4 +1,4 @@
-import { Channel, sql, session, tx, ValidationError, NotFoundError, ForbiddenError } from "@elements/app";
+import { Channel, session, ValidationError, NotFoundError, ForbiddenError, db } from "@elements/app";
 import { Chess } from "chess.js";
 import { GameState, Color, replay, sideToMove, hasMatingMaterial } from "#app/shared/chess";
 import { ratingDelta } from "#app/shared/services/rating";
@@ -33,14 +33,14 @@ export const gameChannel = new Channel<GameState>("game");
 
 function loadRow(gameId: string, lock: boolean = false): GameRow {
   let row = lock
-    ? sql<GameRow>(`select g.*, '' as whiteHandle, '' as blackHandle from games g where g.id = ${gameId} for update`).first()
-    : sql<GameRow>(`
+    ? db.query<GameRow>`select g.*, '' as whiteHandle, '' as blackHandle from games g where g.id = ${gameId} for update`.first()
+    : db.query<GameRow>`
         select g.*, w.handle as whiteHandle, b.handle as blackHandle
           from games g
           join users w on w.id = g.whiteId
           join users b on b.id = g.blackId
          where g.id = ${gameId}
-      `).first();
+      `.first();
 
   if (!row) {
     throw new NotFoundError("no such game");
@@ -106,19 +106,19 @@ function colorOf(g: GameRow, userId: string): Color {
 
 /** Ends a game inside the caller's transaction and moves both ratings. */
 function finish(g: GameRow, result: "1-0" | "0-1" | "1/2-1/2", reason: string) {
-  let ratings = sql<{ id: string; rating: number }>(`
+  let ratings = db.query<{ id: string; rating: number }>`
     select id, rating from users where id in (${g.whiteId}, ${g.blackId}) for update
-  `).all();
+  `.all();
 
   let white = ratings.find((r) => r.id === g.whiteId)!.rating;
   let black = ratings.find((r) => r.id === g.blackId)!.rating;
   let score = result === "1-0" ? 1 : result === "0-1" ? 0 : 0.5;
   let delta = ratingDelta(white, black, score);
 
-  sql(`update users set rating = rating + ${delta} where id = ${g.whiteId}`);
-  sql(`update users set rating = rating - ${delta} where id = ${g.blackId}`);
+  db.query`update users set rating = rating + ${delta} where id = ${g.whiteId}`;
+  db.query`update users set rating = rating - ${delta} where id = ${g.blackId}`;
 
-  sql(`
+  db.query`
     update games
        set status = 'finished',
            result = ${result},
@@ -130,7 +130,7 @@ function finish(g: GameRow, result: "1-0" | "0-1" | "1/2-1/2", reason: string) {
            blackDelta = ${-delta},
            endedAt = now()
      where id = ${g.id}
-  `);
+  `;
 }
 
 /** A flag fall loses, unless the opponent has nothing left to mate with. */
@@ -164,7 +164,7 @@ function runningLeft(g: GameRow, now: number): number | null {
 
 /** Applies one move for the signed-in player. Returns whether the game ended. */
 export function playMove(gameId: string, userId: string, from: string, to: string, promotion?: string): boolean {
-  return tx(() => {
+  return db.tx(() => {
     let g = loadRow(gameId, true);
 
     if (g.status !== "active") {
@@ -202,7 +202,7 @@ export function playMove(gameId: string, userId: string, from: string, to: strin
       g.blackMs = left;
     }
 
-    sql(`
+    db.query`
       update games
          set moves = array_append(moves, ${move.san}),
              clocks = array_append(clocks, ${left}),
@@ -211,7 +211,7 @@ export function playMove(gameId: string, userId: string, from: string, to: strin
              lastMoveAt = ${new Date(now)},
              drawOfferBy = case when drawOfferBy = ${userId} then drawOfferBy end
        where id = ${gameId}
-    `);
+    `;
 
     g.moves = [...g.moves, move.san];
 
@@ -237,7 +237,7 @@ export function playMove(gameId: string, userId: string, from: string, to: strin
 
 /** Ends the game on time if the side to move has run out. Returns whether it did. */
 export function checkFlag(gameId: string): boolean {
-  return tx(() => {
+  return db.tx(() => {
     let g = loadRow(gameId, true);
 
     if (g.status !== "active") {
@@ -258,13 +258,13 @@ export function checkFlag(gameId: string): boolean {
 
 /** Catches flag falls in games nobody is watching. */
 export function sweepFlags() {
-  let due = sql<{ id: string }>(`
+  let due = db.query<{ id: string }>`
     select id from games
      where status = 'active'
        and lastMoveAt is not null
        and (case when cardinality(moves) % 2 = 0 then whiteMs else blackMs end)
            <= extract(epoch from now() - lastMoveAt) * 1000
-  `).all();
+  `.all();
 
   for (let d of due) {
     if (checkFlag(d.id)) {
@@ -292,7 +292,7 @@ export function flag(gameId: string) {
 export function resign(gameId: string) {
   let userId = session.getOrThrow("userId");
 
-  tx(() => {
+  db.tx(() => {
     let g = loadRow(gameId, true);
 
     if (g.status !== "active") {
@@ -309,7 +309,7 @@ export function resign(gameId: string) {
 export function offerDraw(gameId: string) {
   let userId = session.getOrThrow("userId");
 
-  let ended = tx(() => {
+  let ended = db.tx(() => {
     let g = loadRow(gameId, true);
 
     if (g.status !== "active") {
@@ -323,7 +323,7 @@ export function offerDraw(gameId: string) {
       return true;
     }
 
-    sql(`update games set drawOfferBy = ${userId} where id = ${gameId}`);
+    db.query`update games set drawOfferBy = ${userId} where id = ${gameId}`;
 
     return false;
   });
@@ -335,11 +335,11 @@ export function offerDraw(gameId: string) {
 export function declineDraw(gameId: string) {
   let userId = session.getOrThrow("userId");
 
-  tx(() => {
+  db.tx(() => {
     let g = loadRow(gameId, true);
     colorOf(g, userId);
 
-    sql(`update games set drawOfferBy = null where id = ${gameId} and drawOfferBy <> ${userId}`);
+    db.query`update games set drawOfferBy = null where id = ${gameId} and drawOfferBy <> ${userId}`;
   });
 
   publish(gameId, false);

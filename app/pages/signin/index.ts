@@ -1,4 +1,4 @@
-import { Request, Response, redirect, session, sql } from "@elements/app";
+import { Request, Response, redirect, session, db } from "@elements/app";
 import html, { DemoPlayer } from "./template";
 
 export default function route(req: Request, res: Response) {
@@ -7,11 +7,11 @@ export default function route(req: Request, res: Response) {
     return;
   }
 
-  let demo = sql<DemoPlayer>(`
+  let demo = db.query<DemoPlayer>`
     select id, handle, rating from users
      where email like '%@checkmoss.dev'
      order by handle
-  `).all();
+  `.all();
 
   return new html({ demo });
 }

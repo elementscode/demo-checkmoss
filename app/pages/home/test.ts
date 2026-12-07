@@ -1,10 +1,10 @@
-import { test, equal, sql, session } from "@elements/app";
+import { test, equal, session, db } from "@elements/app";
 import { lobbyState, join, leave, createChallenge, cancelChallenge } from "#app/shared/services/lobby";
 
 function user(handle: string): string {
-  return sql<{ id: string }>(`
+  return db.query<{ id: string }>`
     insert into users (handle, email, passwordHash) values (${handle}, ${handle + "@test.dev"}, 'x') returning id
-  `).firstOrThrow().id;
+  `.firstOrThrow().id;
 }
 
 test("lobby", () => {

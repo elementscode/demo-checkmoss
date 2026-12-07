@@ -1,13 +1,13 @@
-import { test, assert, equal, errorf, sql, session, ValidationError } from "@elements/app";
+import { test, assert, equal, errorf, session, ValidationError, db } from "@elements/app";
 import { playMove, checkFlag, gameState, resign, offerDraw, declineDraw } from "#app/shared/services/games";
 import { createChallenge, startGame, lobbyState } from "#app/shared/services/lobby";
 
 function user(handle: string, rating: number = 1500): string {
-  return sql<{ id: string }>(`
+  return db.query<{ id: string }>`
     insert into users (handle, email, passwordHash, rating)
          values (${handle}, ${handle + "@test.dev"}, 'x', ${rating})
       returning id
-  `).firstOrThrow().id;
+  `.firstOrThrow().id;
 }
 
 /** A 5+0 game with `white` as white, started from a real challenge. */
@@ -15,7 +15,7 @@ function newGame(white: string, black: string): string {
   session.login({ userId: black, userName: "black" });
   createChallenge(300_000, 0);
 
-  let challenge = sql<{ id: string }>(`select id from challenges where creatorId = ${black}`).firstOrThrow();
+  let challenge = db.query<{ id: string }>`select id from challenges where creatorId = ${black}`.firstOrThrow();
 
   return startGame(challenge.id, white, true).gameId;
 }
@@ -51,7 +51,7 @@ test("games", () => {
     session.login({ userId: b, userName: "bert" });
     createChallenge(180_000, 2_000);
 
-    let c = sql<{ id: string }>(`select id from challenges where creatorId = ${b}`).firstOrThrow();
+    let c = db.query<{ id: string }>`select id from challenges where creatorId = ${b}`.firstOrThrow();
     startGame(c.id, w, true);
 
     let threw = false;
@@ -83,7 +83,7 @@ test("games", () => {
     equal(g.blackDelta, 16);
     equal(g.whiteDelta, -16);
 
-    let ratings = sql<{ handle: string; rating: number }>(`select handle, rating from users where id in (${w}, ${b}) order by handle`).all();
+    let ratings = db.query<{ handle: string; rating: number }>`select handle, rating from users where id in (${w}, ${b}) order by handle`.all();
     equal(ratings.map((r) => r.rating), [1484, 1516]);
   });
 
@@ -113,7 +113,7 @@ test("games", () => {
     playMove(id, w, "e2", "e4");
     equal(checkFlag(id), false);
 
-    sql(`update games set blackMs = 1000, lastMoveAt = now() - interval '5 seconds' where id = ${id}`);
+    db.query`update games set blackMs = 1000, lastMoveAt = now() - interval '5 seconds' where id = ${id}`;
 
     equal(checkFlag(id), true);
 

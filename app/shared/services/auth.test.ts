@@ -1,4 +1,4 @@
-import { test, assert, equal, session, sql, AuthError } from "@elements/app";
+import { test, assert, equal, session, AuthError, db } from "@elements/app";
 import { signup, signin } from "#app/shared/services/auth";
 
 function rejected(login: string, password: string): boolean {
@@ -15,7 +15,7 @@ test("auth", () => {
   equal(session.get("userName"), "magnus_c", "signup signs in");
 
   test("signup stores a lowercase username", () => {
-    let row = sql<{ handle: string; rating: number }>(`select handle, rating from users where email = 'magnus@example.com'`).firstOrThrow();
+    let row = db.query<{ handle: string; rating: number }>`select handle, rating from users where email = 'magnus@example.com'`.firstOrThrow();
 
     equal(row.handle, "magnus_c");
     equal(row.rating, 1500);
