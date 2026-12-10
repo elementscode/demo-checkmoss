@@ -1,12 +1,10 @@
 ![Online chess with live, rated games, built by Claude Code on Elements: ada and chen mid-game in a 10+0 Sicilian, with both clocks, the last move highlighted and the full move list.](https://elements.dev/demos/01a0f3d6-1303-72d6-9e79-fd8db076ab1d/poster?v=02dd212a0960)
 
-# Online chess with live, rated games, built by Claude Code on Elements
+# Build your own online chess site
 
-> Checkmoss is a full-stack app built with Claude Code on Elements.
+This repo is an finished online chess site, built by Claude Code on Elements. One command runs your own copy. Use the app as it is, or ask Claude Code for the changes you want.
 
-Open challenges at 3+2, 5+0 and 10+0, live games with clocks and legal moves, spectators, ratings and replays.
-
-Use this demo as inspiration, or as the starting point for your own app. Your agent creates a new app with this one as the scaffold, and you prompt it to add whatever features you want. The [demo page](https://elements.dev/demos/01a0f3d6-1303-72d6-9e79-fd8db076ab1d) has the prompt that built this app.
+Open challenges at 3+2, 5+0 and 10+0, live games with clocks and legal moves, spectators, ratings and replays. The [demo page](https://elements.dev/demos/01a0f3d6-1303-72d6-9e79-fd8db076ab1d) has the prompt that built this app. The source is MIT licensed.
 
 ## Run it on your machine
 
